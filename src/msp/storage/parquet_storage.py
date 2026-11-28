@@ -37,7 +37,7 @@ class ParquetPriceStorage(PriceStorage):
             if path.exists():
                 existing = pd.read_parquet(path)
                 group = pd.concat([existing, group]).drop_duplicates(
-                    subset=["symbol", "timestamp"]
+                    subset=["symbol", "timestamp"], keep="last"
                 )
 
             group.to_parquet(path, index=False)

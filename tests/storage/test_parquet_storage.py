@@ -67,6 +67,36 @@ def test_parquet_delete(store: ParquetPriceStorage, sample_bars_single: pd.DataF
     assert store.read(symbol=SYMBOL).empty
 
 
+def test_parquet_write_twice_does_not_duplicate(
+    store: ParquetPriceStorage, sample_bars_single: pd.DataFrame
+):
+    store.write(df=sample_bars_single)
+    store.write(df=sample_bars_single)
+    assert len(store.read(symbol=SYMBOL)) == len(sample_bars_single)
+
+
+def test_parquet_overlapping_write_adds_only_new_bars(
+    store: ParquetPriceStorage, sample_bars_single: pd.DataFrame
+):
+    store.write(df=sample_bars_single)
+    last_bar = sample_bars_single.tail(1)
+    new_bar = last_bar.assign(timestamp=pd.Timestamp("2026-02-02", tz="UTC"))
+    store.write(df=pd.concat([last_bar, new_bar]))
+    assert len(store.read(symbol=SYMBOL)) == len(sample_bars_single) + 1
+
+
+def test_parquet_rewrite_replaces_existing_bar(
+    store: ParquetPriceStorage, sample_bars_single: pd.DataFrame
+):
+    store.write(df=sample_bars_single)
+    revised = sample_bars_single.tail(1).assign(close=999.0)
+    store.write(df=revised)
+
+    stored = store.read(symbol=SYMBOL)
+    assert len(stored) == len(sample_bars_single)
+    assert stored["close"].iloc[-1] == 999.0
+
+
 @pytest.mark.integration
 def test_intraday_bars_write_and_read(store: ParquetPriceStorage):
     from msp.ingestion.historical import get_intraday_equity_bars
