@@ -88,3 +88,30 @@ def test_update_daily_bars_replaces_incomplete_bar(store: ParquetPriceStorage):
     stored = store.read(symbol="AAPL")
     assert len(stored) == 1
     assert stored.loc[0, "close"] == 101.8
+
+
+def test_update_daily_bars_skips_failing_symbol(store: ParquetPriceStorage):
+    good_bar = pd.DataFrame(
+        {
+            "open": [100.0],
+            "high": [102.0],
+            "low": [99.0],
+            "close": [101.8],
+            "volume": [5000],
+            "symbol": ["AAPL"],
+        },
+        index=pd.Index([BAR_DATE], name="date"),
+    )
+
+    def fetch(symbol, **kwargs):
+        if symbol == "BAD":
+            raise RuntimeError("provider error")
+        return good_bar
+
+    with patch(
+        "msp.ingestion.daily_bars.get_historical_equity_price", side_effect=fetch
+    ):
+        update_daily_bars(["BAD", "AAPL"], store, end_date=BAR_DATE)
+
+    assert not store.exists(symbol="BAD")
+    assert len(store.read(symbol="AAPL")) == 1

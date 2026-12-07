@@ -73,5 +73,8 @@ def update_daily_bars(
                 "no new bars for %s between %s and %s", symbol, start_date, end_date
             )
             continue
+        except Exception:
+            logger.warning("failed to fetch bars for %s", symbol, exc_info=True)
+            continue
         bars = to_price_bars(raw).assign(fetched_at=pd.Timestamp.now(tz="UTC"))
         storage.write(bars)
